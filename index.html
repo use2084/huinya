@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Генератор отчетов РКЦ</title>
+    <link rel="stylesheet" href="/home/arslanovari/Desktop/помо/styles.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>Генератор отчетов по подписанию документов в РЭМД</h1>
+        
+        <!-- Секция загрузки файлов -->
+        <div class="upload-section">
+            <h2>1. Загрузка файлов</h2>
+            
+            <div class="file-upload-group">
+                <h3>Шаблон отчета (куда вставлять данные)</h3>
+                <input type="file" id="templateFile" accept=".csv,.txt,.xlsx,.xls">
+                <button class="button" onclick="loadTemplate()">Загрузить шаблон</button>
+                <div id="templateStatus"></div>
+            </div>
+            
+            <div class="file-upload-group">
+                <h3>Отчет с данными (откуда брать значения)</h3>
+                <input type="file" id="dataFile" accept=".csv,.txt,.xlsx,.xls">
+                <button class="button" onclick="loadData()">Загрузить данные</button>
+                <div id="dataStatus"></div>
+            </div>
+            
+            <button class="button primary" onclick="generateReport()" id="generateBtn" disabled>Сформировать отчет</button>
+        </div>
+
+        <!-- Секция результатов -->
+        <div class="report-section">
+            <h2>2. Сформированный отчет</h2>
+            <button class="button excel-btn" onclick="exportToExcel()" id="excelBtn" disabled>Экспорт в Excel</button>
+            <button class="button" onclick="exportToCSV()" id="csvBtn" disabled>Экспорт в CSV</button>
+            <div id="reportResult"></div>
+        </div>
+    </div>
+
+    <script src="/home/arslanovari/Desktop/помо/script.js"></script>
+</body>
+</html>

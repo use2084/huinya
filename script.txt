@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Генератор отчетов РКЦ</title>
+    <link rel="stylesheet" href="/home/arslanovari/Desktop/помо/styles.css">
+    <!-- Подключаем библиотеку для работы с Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>Генератор отчетов по подписанию документов в РЭМД</h1>
+        
+        <!-- Секция загрузки файлов -->
+        <div class="upload-section">
+            <h2>1. Загрузка файлов</h2>
+            
+            <div class="file-upload-group">
+                <h3>Шаблон отчета (куда вставлять данные)</h3>
+                <input type="file" id="templateFile" accept=".csv,.txt,.xlsx">
+                <button class="button" onclick="loadTemplate()">Загрузить шаблон</button>
+                <div id="templateStatus"></div>
+            </div>
+            
+            <div class="file-upload-group">
+                <h3>Отчет с данными (откуда брать значения)</h3>
+                <input type="file" id="dataFile" accept=".csv,.txt,.xlsx">
+                <button class="button" onclick="loadData()">Загрузить данные</button>
+                <div id="dataStatus"></div>
+            </div>
+            
+            <button class="button" onclick="generateReport()" id="generateBtn" disabled>Сформировать отчет</button>
+        </div>
+
+        <!-- Секция результатов -->
+        <div class="report-section">
+            <h2>2. Сформированный отчет</h2>
+            <button class="button excel-btn" onclick="exportToExcel()" id="excelBtn" disabled>Экспорт в Excel</button>
+            <button class="button" onclick="exportToCSV()" id="exportBtn" disabled>Экспорт в CSV</button>
+            <div id="reportResult"></div>
+        </div>
+    </div>
+
+    <script src="/home/arslanovari/Desktop/помо/script.js"></script>
+</body>
+</html>
+
+/* Основные стили */
+body {
+    font-family: Arial, sans-serif;
+    margin: 20px;
+    line-height: 1.6;
+    background-color: #f5f5f5;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    background-color: white;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+/* Заголовки */
+h1 {
+    color: #2c3e50;
+    text-align: center;
+    margin-bottom: 30px;
+    border-bottom: 2px solid #3498db;
+    padding-bottom: 10px;
+}
+
+h2 {
+    color: #34495e;
+    margin-bottom: 15px;
+}
+
+h3 {
+    color: #7f8c8d;
+    margin-bottom: 10px;
+}
+
+/* Секции */
+.upload-section {
+    margin-bottom: 30px;
+    padding: 20px;
+    border: 2px dashed #bdc3c7;
+    border-radius: 5px;
+    background-color: #ecf0f1;
+}
+
+.file-upload-group {
+    margin-bottom: 20px;
+    padding: 15px;
+    background-color: white;
+    border-radius: 5px;
+    border: 1px solid #ddd;
+}
+
+.report-section {
+    margin-top: 30px;
+    padding: 20px;
+    border: 1px solid #bdc3c7;
+    border-radius: 5px;
+    background-color: #ecf0f1;
+}
+
+/* Кнопки */
+.button {
+    background-color: #3498db;
+    color: white;
+    padding: 10px 15px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    margin: 5px;
+    font-size: 14px;
+    transition: background-color 0.3s;
+}
+
+.button:hover {
+    background-color: #2980b9;
+}
+
+.button:disabled {
+    background-color: #bdc3c7;
+    cursor: not-allowed;
+}
+
+.excel-btn {
+    background-color: #217346;
+}
+
+.excel-btn:hover {
+    background-color: #1e6640;
+}
+
+/* Поля ввода файлов */
+input[type="file"] {
+    margin: 10px 0;
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    width: 100%;
+    max-width: 400px;
+}
+
+/* Таблицы */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+th, td {
+    border: 1px solid #ddd;
+    padding: 12px;
+    text-align: left;
+}
+
+th {
+    background-color: #34495e;
+    color: white;
+    font-weight: bold;
+}
+
+/* Заголовки отделов */
+.department-header {
+    background-color: #3498db;
+    color: white;
+    font-weight: bold;
+    font-size: 1.1em;
+}
+
+/* Итоги по отделению */
+.department-total {
+    background-color: #2ecc71;
+    color: white;
+    font-weight: bold;
+}
+
+/* Статусы строк */
+tr.found {
+    background-color: #d5f4e6;
+}
+
+tr.not-found {
+    background-color: #fadbd8;
+}
+
+/* Сообщения статуса */
+.error {
+    color: #e74c3c;
+    margin: 10px 0;
+    padding: 8px;
+    background-color: #fadbd8;
+    border: 1px solid #e74c3c;
+    border-radius: 4px;
+}
+
+.success {
+    color: #27ae60;
+    margin: 10px 0;
+    padding: 8px;
+    background-color: #d5f4e6;
+    border: 1px solid #27ae60;
+    border-radius: 4px;
+}
+
+.info {
+    color: #3498db;
+    margin: 10px 0;
+    padding: 8px;
+    background-color: #d6eaf8;
+    border: 1px solid #3498db;
+    border-radius: 4px;
+}
+
+/* Адаптивность */
+@media (max-width: 768px) {
+    body {
+        margin: 10px;
+    }
+    
+    .container {
+        padding: 10px;
+    }
+    
+    table {
+        font-size: 14px;
+    }
+    
+    th, td {
+        padding: 8px 4px;
+    }
+}
+/**
+ * Генератор отчетов по подписанию документов в РЭМД
+ * Полная версия с валидацией, прогресс-баром и обработкой Excel
+ */
+
+class ReportGenerator {
+    constructor() {
+        this.templateData = null;
+        this.sourceData = null;
+        this.generatedReport = null;
+        this.xlsxLoaded = false;
+        
+        // Поддерживаемые форматы
+        this.SUPPORTED_FORMATS = {
+            'text/plain': ['.txt'],
+            'text/csv': ['.csv'],
+            'application/vnd.ms-excel': ['.xls'],
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx']
+        };
+        
+        this.init();
+    }
+
+    async init() {
+        await this.loadXLSXLibrary();
+        this.setupEventListeners();
+    }
+
+    // Загрузка библиотеки Excel с кэшированием и обработкой ошибок
+    async loadXLSXLibrary() {
+        return new Promise((resolve, reject) => {
+            if (this.xlsxLoaded || window.XLSX) {
+                this.xlsxLoaded = true;
+                resolve();
+                return;
+            }
+
+            const script = document.createElement('script');
+            script.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+            script.integrity = 'sha512-r69gNR+h6YR8+5n5qV090sjvGLcBLt80OHYG6OZYBwGJpYyC5K4Fq5HIxK7oJMYOZ5yH/gBmE5FbXjVQ9OhtUQ==';
+            script.crossOrigin = 'anonymous';
+            script.referrerPolicy = 'no-referrer';
+            
+            let loadTimeout = setTimeout(() => {
+                reject(new Error('Таймаут загрузки библиотеки Excel'));
+            }, 10000);
+
+            script.onload = () => {
+                clearTimeout(loadTimeout);
+                this.xlsxLoaded = true;
+                console.log('✓ Библиотека XLSX загружена');
+                resolve();
+            };
+            
+            script.onerror = (error) => {
+                clearTimeout(loadTimeout);
+                reject(new Error(`Ошибка загрузки библиотеки Excel: ${error}`));
+            };
+            
+            document.head.appendChild(script);
+        });
+    }
+
+    setupEventListeners() {
+        // Очистка файлов при изменении
+        document.getElementById('templateFile').addEventListener('change', () => {
+            this.templateData = null;
+            this.updateStatus('templateStatus', 'info', 'Файл выбран, нажмите "Загрузить шаблон"');
+        });
+
+        document.getElementById('dataFile').addEventListener('change', () => {
+            this.sourceData = null;
+            this.updateStatus('dataStatus', 'info', 'Файл выбран, нажмите "Загрузить данные"');
+        });
+    }
+
+    // Валидация файла
+    validateFile(file, fileType) {
+        const errors = [];
+        
+        // Проверка типа файла
+        const fileExtension = file.name.toLowerCase().substring(file.name.lastIndexOf('.'));
+        const isValidExtension = Object.values(this.SUPPORTED_FORMATS)
+            .flat()
+            .some(ext => fileExtension === ext);
+        
+        const isValidMimeType = Object.keys(this.SUPPORTED_FORMATS)
+            .some(mime => file.type === mime);
+
+        if (!isValidExtension && !isValidMimeType) {
+            errors.push(`Неподдерживаемый формат: ${file.name}. Разрешены: .xlsx, .xls, .csv, .txt`);
+        }
+
+        // Проверка размера (максимум 10MB)
+        const maxSize = 10 * 1024 * 1024;
+        if (file.size > maxSize) {
+            errors.push(`Файл слишком большой: ${(file.size / 1024 / 1024).toFixed(2)}MB. Максимум: 10MB`);
+        }
+
+        // Проверка на пустой файл
+        if (file.size === 0) {
+            errors.push('Файл пустой');
+        }
+
+        return {
+            isValid: errors.length === 0,
+            errors: errors
+        };
+    }
+
+    // Создание индикатора прогресса
+    createProgressIndicator(containerId) {
+        const container = document.getElementById(containerId);
+        const progressDiv = document.createElement('div');
+        progressDiv.className = 'progress-container';
+        progressDiv.innerHTML = `
+            <div class="progress-info">Загрузка файла...</div>
+            <div class="progress-bar">
+                <div class="progress-fill" style="width: 0%"></div>
+            </div>
+            <div class="progress-text">0%</div>
+        `;
+        container.appendChild(progressDiv);
+        
+        return {
+            update: (percentage, message = '') => {
+                const fill = progressDiv.querySelector('.progress-fill');
+                const text = progressDiv.querySelector('.progress-text');
+                const info = progressDiv.querySelector('.progress-info');
+                
+                fill.style.width = `${percentage}%`;
+                text.textContent = `${percentage}%`;
+                if (message) info.textContent = message;
+            },
+            complete: (message) => {
+                const info = progressDiv.querySelector('.progress-info');
+                if (message) info.textContent = message;
+                setTimeout(() => progressDiv.remove(), 1000);
+            },
+            error: (message) => {
+                progressDiv.remove();
+                this.updateStatus(containerId, 'error', message);
+            }
+        };
+    }
+
+    // Улучшенная загрузка файла с прогрессом
+    async loadFileWithProgress(file, containerId, fileType) {
+        return new Promise((resolve, reject) => {
+            if (!this.xlsxLoaded && (file.name.includes('.xls') || file.type.includes('sheet'))) {
+                reject(new Error('Библиотека Excel не загружена'));
+                return;
+            }
+
+            const validation = this.validateFile(file, fileType);
+            if (!validation.isValid) {
+                reject(new Error(validation.errors.join('; ')));
+                return;
+            }
+
+            const progress = this.createProgressIndicator(containerId);
+            const reader = new FileReader();
+
+            // Обработчики событий
+            reader.onloadstart = (e) => {
+                console.log(`🚀 Начало загрузки: ${file.name}`);
+                progress.update(0, 'Подготовка файла...');
+            };
+
+            reader.onprogress = (e) => {
+                if (e.lengthComputable) {
+                    const percentLoaded = Math.round((e.loaded / e.total) * 100);
+                    progress.update(percentLoaded, `Чтение файла... ${percentLoaded}%`);
+                }
+            };
+
+            reader.onload = (e) => {
+                console.log(`✅ Файл загружен: ${file.name}`);
+                progress.update(100, 'Обработка данных...');
+                
+                try {
+                    let result;
+                    if (file.name.includes('.xlsx') || file.name.includes('.xls')) {
+                        result = this.parseExcelFile(e.target.result);
+                    } else {
+                        result = this.parseTextFile(e.target.result);
+                    }
+                    
+                    progress.complete('Файл успешно обработан');
+                    resolve(result);
+                } catch (error) {
+                    progress.error(`Ошибка обработки: ${error.message}`);
+                    reject(error);
+                }
+            };
+
+            reader.onerror = (e) => {
+                console.error('❌ Ошибка чтения файла:', e);
+                progress.error(`Ошибка чтения файла: ${file.name}`);
+                reject(new Error(`Ошибка чтения файла: ${file.name}`));
+            };
+
+            reader.onabort = (e) => {
+                console.warn('⚠️ Загрузка прервана:', file.name);
+                progress.error('Загрузка файла прервана');
+                reject(new Error('Загрузка файла прервана'));
+            };
+
+            // Выбор метода чтения
+            if (file.name.includes('.xls') || file.type.includes('sheet')) {
+                progress.update(10, 'Чтение Excel файла...');
+                reader.readAsArrayBuffer(file);
+            } else {
+                progress.update(10, 'Чтение текстового файла...');
+                reader.readAsText(file, 'UTF-8');
+            }
+        });
+    }
+
+    // Парсинг Excel файла
+    parseExcelFile(arrayBuffer) {
+        try {
+            const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            const jsonData = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+            
+            console.log('📊 Данные Excel:', jsonData);
+            return this.extractDataFromExcel(jsonData);
+        } catch (error) {
+            throw new Error(`Ошибка парсинга Excel: ${error.message}`);
+        }
+    }
+
+    // Парсинг текстового файла
+    parseTextFile(content) {
+        try {
+            const lines = content.split('\n').filter(line => line.trim());
+            return this.extractDataFromText(lines);
+        } catch (error) {
+            throw new Error(`Ошибка парсинга текстового файла: ${error.message}`);
+        }
+    }
+
+    // Извлечение данных из Excel
+    extractDataFromExcel(data) {
+        const result = {
+            departments: [],
+            employees: []
+        };
+
+        let currentDepartment = null;
+
+        for (let i = 0; i < data.length; i++) {
+            const row = data[i];
+            if (!row || row.length === 0) continue;
+
+            const firstCell = String(row[0] || '');
+
+            // Поиск отделения
+            if (firstCell.includes('отделение') || firstCell.includes('Отделение')) {
+                if (currentDepartment) {
+                    result.departments.push(currentDepartment);
+                }
+                currentDepartment = {
+                    name: firstCell.trim(),
+                    employees: []
+                };
+            }
+            // Сотрудники (проверяем что есть числовые данные)
+            else if (currentDepartment && firstCell && !isNaN(row[1]) && row[1] !== null) {
+                const employee = {
+                    name: firstCell.trim(),
+                    created: parseInt(row[1]) || 0,
+                    signed: parseInt(row[2]) || 0,
+                    originalName: firstCell.trim()
+                };
+                
+                if (employee.name && employee.name !== 'Врач' && !employee.name.includes('Итого')) {
+                    currentDepartment.employees.push(employee);
+                    result.employees.push(employee);
+                }
+            }
+            // Итоги
+            else if (firstCell.includes('Итого')) {
+                if (currentDepartment) {
+                    result.departments.push(currentDepartment);
+                    currentDepartment = null;
+                }
+            }
+        }
+
+        if (currentDepartment) {
+            result.departments.push(currentDepartment);
+        }
+
+        return result;
+    }
+
+    // Извлечение данных из текста
+    extractDataFromText(lines) {
+        const result = {
+            departments: [],
+            employees: []
+        };
+
+        let currentDepartment = null;
+
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i].trim();
+
+            // Поиск отделения
+            if (line.includes('Кардиологическое') && line.includes('отделение')) {
+                if (currentDepartment) {
+                    result.departments.push(currentDepartment);
+                }
+                
+                let departmentName = line.replace(/\*/g, '').replace(/\|/g, '').trim();
+                currentDepartment = {
+                    name: departmentName,
+                    employees: []
+                };
+            }
+            // Сотрудники
+            else if (currentDepartment && line.includes('|') && 
+                     !line.includes('Заведующий') && 
+                     !line.includes('Итого') &&
+                     !line.includes('Врач') && 
+                     !line.includes('Кол-во')) {
+                
+                const parts = line.split('|').filter(part => part.trim());
+                if (parts.length >= 3) {
+                    const name = parts[0].trim();
+                    const created = parseInt(parts[1]);
+                    const signed = parseInt(parts[2]);
+                    
+                    if (name && !isNaN(created) && !name.includes('---')) {
+                        const employee = {
+                            name: name,
+                            created: created,
+                            signed: signed,
+                            originalName: name
+                        };
+                        currentDepartment.employees.push(employee);
+                        result.employees.push(employee);
+                    }
+                }
+            }
+            // Итоги
+            else if (line.includes('Итого по отделению:')) {
+                if (currentDepartment) {
+                    result.departments.push(currentDepartment);
+                    currentDepartment = null;
+                }
+            }
+        }
+
+        if (currentDepartment) {
+            result.departments.push(currentDepartment);
+        }
+
+        return result;
+    }
+
+    // Извлечение данных из источника (второй файл)
+    extractSourceData(data) {
+        const result = {};
+
+        if (data.employees) {
+            data.employees.forEach(employee => {
+                if (employee.name) {
+                    const nameVariants = this.generateNameVariants(employee.name);
+                    nameVariants.forEach(variant => {
+                        if (!result[variant]) {
+                            result[variant] = {
+                                created: employee.created || 0,
+                                signed: employee.signed || 0,
+                                originalName: employee.name
+                            };
+                        }
+                    });
+                }
+            });
+        }
+
+        return result;
+    }
+
+    // Генерация вариантов имени для поиска
+    generateNameVariants(fullName) {
+        const variants = new Set();
+        const normalized = this.normalizeName(fullName);
+        variants.add(normalized);
+        
+        const parts = fullName.split(' ').filter(p => p.trim());
+        
+        if (parts.length >= 2) {
+            variants.add(this.normalizeName(parts[0] + ' ' + parts[1]));
+            variants.add(this.normalizeName(parts[0]));
+            variants.add(this.normalizeName(parts[1] + ' ' + parts[0]));
+            
+            if (parts.length >= 3) {
+                const initials = parts[1].charAt(0) + '.' + parts[2].charAt(0) + '.';
+                variants.add(this.normalizeName(parts[0] + ' ' + initials));
+                variants.add(this.normalizeName(parts[0] + ' ' + parts[1].charAt(0) + '.'));
+            }
+        }
+        
+        return Array.from(variants);
+    }
+
+    normalizeName(name) {
+        return name
+            .toLowerCase()
+            .replace(/[^а-яёa-z0-9]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    // Поиск данных сотрудника
+    findEmployeeData(employeeName, sourceData) {
+        const searchVariants = this.generateNameVariants(employeeName);
+        
+        for (const variant of searchVariants) {
+            if (sourceData[variant]) {
+                console.log('✅ Найдено совпадение:', employeeName, '->', sourceData[variant].originalName);
+                return sourceData[variant];
+            }
+        }
+        
+        for (const variant of searchVariants) {
+            for (const [key, value] of Object.entries(sourceData)) {
+                if (key.includes(variant) || variant.includes(key)) {
+                    console.log('⚠️ Частичное совпадение:', employeeName, '->', value.originalName);
+                    return value;
+                }
+            }
+        }
+        
+        console.log('❌ Не найдено:', employeeName);
+        return null;
+    }
+
+    // Обновление статуса
+    updateStatus(elementId, type, message) {
+        const element = document.getElementById(elementId);
+        const className = type === 'error' ? 'error' : 
+                         type === 'success' ? 'success' : 'info';
+        element.innerHTML = `<div class="${className}">${message}</div>`;
+    }
+
+    // Основные методы загрузки
+    async loadTemplate() {
+        const fileInput = document.getElementById('templateFile');
+        if (!fileInput.files[0]) {
+            this.updateStatus('templateStatus', 'error', 'Пожалуйста, выберите файл шаблона');
+            return;
+        }
+
+        try {
+            this.templateData = await this.loadFileWithProgress(
+                fileInput.files[0], 
+                'templateStatus', 
+                'template'
+            );
+            
+            this.updateStatus(
+                'templateStatus', 
+                'success', 
+                `Шаблон загружен: ${fileInput.files[0].name}<br>Отделений: ${this.templateData.departments?.length || 0}`
+            );
+            this.checkReadyState();
+        } catch (error) {
+            console.error('Ошибка загрузки шаблона:', error);
+            this.templateData = null;
+        }
+    }
+
+    async loadData() {
+        const fileInput = document.getElementById('dataFile');
+        if (!fileInput.files[0]) {
+            this.updateStatus('dataStatus', 'error', 'Пожалуйста, выберите файл с данными');
+            return;
+        }
+
+        try {
+            const rawData = await this.loadFileWithProgress(
+                fileInput.files[0], 
+                'dataStatus', 
+                'data'
+            );
+            
+            this.sourceData = this.extractSourceData(rawData);
+            
+            this.updateStatus(
+                'dataStatus', 
+                'success', 
+                `Данные загружены: ${fileInput.files[0].name}<br>Записей: ${Object.keys(this.sourceData).length}`
+            );
+            this.checkReadyState();
+        } catch (error) {
+            console.error('Ошибка загрузки данных:', error);
+            this.sourceData = null;
+        }
+    }
+
+    checkReadyState() {
+        const generateBtn = document.getElementById('generateBtn');
+        generateBtn.disabled = !(this.templateData && this.sourceData);
+    }
+
+    // Генерация отчета
+    async generateReport() {
+        if (!this.templateData || !this.sourceData) {
+            alert('Пожалуйста, загрузите оба файла');
+            return;
+        }
+
+        const report = {
+            title: 'Анализ подписания СЭМД "Эпикриз в стационаре выписной"',
+            period: 'Период: 01/01/2025 - 25/09/2025',
+            departments: [],
+            statistics: {
+                totalEmployees: 0,
+                matchedEmployees: 0,
+                matchPercentage: '0%'
+            }
+        };
+
+        let allEmployees = 0;
+        let matchedEmployees = 0;
+
+        // Обработка отделений и сотрудников
+        for (const department of this.templateData.departments || []) {
+            const deptReport = {
+                name: department.name,
+                employees: [],
+                totalCreated: 0,
+                totalSigned: 0
+            };
+
+            for (const employee of department.employees || []) {
+                allEmployees++;
+                const employeeData = this.findEmployeeData(employee.name, this.sourceData);
+
+                let created = employee.created;
+                let signed = employee.signed;
+                let status = 'из шаблона';
+
+                if (employeeData) {
+                    created = employeeData.created;
+                    signed = employeeData.signed;
+                    status = 'обновлено';
+                    matchedEmployees++;
+                }
+
+                const percentage = created > 0 ? ((signed / created) * 100).toFixed(1) + '%' : '0%';
+
+                deptReport.employees.push({
+                    name: employee.originalName,
+                    created: created,
+                    signed: signed,
+                    percentage: percentage,
+                    status: status
+                });
+
+                deptReport.totalCreated += created;
+                deptReport.totalSigned += signed;
+            }
+
+            deptReport.totalPercentage = deptReport.totalCreated > 0 ? 
+                ((deptReport.totalSigned / deptReport.totalCreated) * 100).toFixed(1) + '%' : '0%';
+
+            report.departments.push(deptReport);
+        }
+
+        report.statistics = {
+            totalEmployees: allEmployees,
+            matchedEmployees: matchedEmployees,
+            matchPercentage: allEmployees > 0 ? ((matchedEmployees / allEmployees) * 100).toFixed(1) + '%' : '0%'
+        };
+
+        this.generatedReport = report;
+        this.displayReport(report);
+
+        // Активация кнопки экспорта
+        document.getElementById('excelBtn').disabled = false;
+
+        alert(`📊 Отчет готов!\nСопоставлено: ${matchedEmployees}/${allEmployees} (${report.statistics.matchPercentage})`);
+    }
+
+    displayReport(report) {
+        let html = `
+            <h2>${report.title}</h2>
+            <p><strong>${report.period}</strong></p>
+        `;
+
+        for (const dept of report.departments) {
+            html += `<h3 class="department-title">${dept.name}</h3>`;
+            html += `<table>`;
+            html += `<thead><tr><th>Врач</th><th>Создано</th><th>Подписано</th><th>Доля</th><th>Статус</th></tr></thead>`;
+            html += `<tbody>`;
+
+            for (const emp of dept.employees) {
+                const rowClass = emp.status === 'обновлено' ? 'found' : 'not-found';
+                html += `<tr class="${rowClass}">`;
+                html += `<td>${emp.name}</td>`;
+                html += `<td>${emp.created}</td>`;
+                html += `<td>${emp.signed}</td>`;
+                html += `<td>${emp.percentage}</td>`;
+                html += `<td>${emp.status}</td>`;
+                html += `</tr>`;
+            }
+
+            html += `<tr class="department-total">`;
+            html += `<td><strong>Итого по отделению:</strong></td>`;
+            html += `<td><strong>${dept.totalCreated}</strong></td>`;
+            html += `<td><strong>${dept.totalSigned}</strong></td>`;
+            html += `<td><strong>${dept.totalPercentage}</strong></td>`;
+            html += `<td></td>`;
+            html += `</tr>`;
+            html += `</tbody></table><br>`;
+        }
+
+        html += `<div class="match-statistics">`;
+        html += `<strong>Статистика: найдено ${report.statistics.matchedEmployees} из ${report.statistics.totalEmployees} сотрудников (${report.statistics.matchPercentage})</strong>`;
+        html += `</div>`;
+
+        document.getElementById('reportResult').innerHTML = html;
+    }
+
+    // Экспорт в Excel
+    async exportToExcel() {
+        if (!this.generatedReport) {
+            alert('Сначала сформируйте отчет');
+            return;
+        }
+
+        try {
+            if (!this.xlsxLoaded) {
+                await this.loadXLSXLibrary();
+            }
+
+            const excelData = [
+                [this.generatedReport.title],
+                [this.generatedReport.period],
+                [],
+                ['Отделение', 'Врач', 'Создано документов', 'Подписано документов', 'Доля подписания', 'Статус данных']
+            ];
+
+            for (const dept of this.generatedReport.departments) {
+                excelData.push([dept.name, '', '', '', '', '']);
+
+                for (const emp of dept.employees) {
+                    excelData.push([
+                        '',
+                        emp.name,
+                        emp.created,
+                        emp.signed,
+                        emp.percentage,
+                        emp.status === 'обновлено' ? 'Данные обновлены' : 'Данные из шаблона'
+                    ]);
+                }
+
+                excelData.push([
+                    '',
+                    'ИТОГО ПО ОТДЕЛЕНИЮ:',
+                    dept.totalCreated,
+                    dept.totalSigned,
+                    dept.totalPercentage,
+                    ''
+                ]);
+
+                excelData.push(['', '', '', '', '', '']);
+            }
+
+            excelData.push(['СТАТИСТИКА СОПОСТАВЛЕНИЯ:', '', '', '', '', '']);
+            excelData.push([
+                `Найдено совпадений: ${this.generatedReport.statistics.matchedEmployees} из ${this.generatedReport.statistics.totalEmployees} (${this.generatedReport.statistics.matchPercentage})`,
+                '', '', '', '', ''
+            ]);
+
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet(excelData);
+
+            const colWidths = [
+                { wch: 30 },
+                { wch: 25 },
+                { wch: 15 },
+                { wch: 15 },
+                { wch: 15 },
+                { wch: 20 }
+            ];
+            ws['!cols'] = colWidths;
+
+            XLSX.utils.book_append_sheet(wb, ws, 'Отчет по подписанию');
+
+            const fileName = `Отчет_подписание_${new Date().toLocaleDateString('ru-RU')}.xlsx`;
+            XLSX.writeFile(wb, fileName);
+
+        } catch (error) {
+            console.error('❌ Ошибка экспорта в Excel:', error);
+            alert('Ошибка при экспорте в Excel: ' + error.message);
+        }
+    }
+}
+
+// Инициализация при загрузке страницы
+let reportGenerator;
+
+document.addEventListener('DOMContentLoaded', function() {
+    reportGenerator = new ReportGenerator();
+});
+
+// Глобальные функции для HTML
+function loadTemplate() {
+    reportGenerator.loadTemplate();
+}
+
+function loadData() {
+    reportGenerator.loadData();
+}
+
+function generateReport() {
+    reportGenerator.generateReport();
+}
+
+function exportToExcel() {
+    reportGenerator.exportToExcel();
+}
